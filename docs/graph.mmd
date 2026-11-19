@@ -1,0 +1,33 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	intake(intake)
+	supervisor(supervisor)
+	document_analyst(document_analyst)
+	message_analyst(message_analyst)
+	identity_verifier(identity_verifier)
+	repo_inspector(repo_inspector)
+	threat_intel(threat_intel)
+	report_writer(report_writer)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> intake;
+	document_analyst --> supervisor;
+	identity_verifier --> supervisor;
+	intake --> supervisor;
+	message_analyst --> supervisor;
+	repo_inspector --> supervisor;
+	supervisor -.-> document_analyst;
+	supervisor -.-> identity_verifier;
+	supervisor -.-> message_analyst;
+	supervisor -.-> repo_inspector;
+	supervisor -.-> report_writer;
+	supervisor -.-> threat_intel;
+	threat_intel --> supervisor;
+	report_writer --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

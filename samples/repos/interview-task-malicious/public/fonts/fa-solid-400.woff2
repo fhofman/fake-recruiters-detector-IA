@@ -1,0 +1,4 @@
+// FIXTURE INERTE: JavaScript disfrazado de fuente web (solo imprime un mensaje).
+const _0x1a2b3c = ["log", "fixture"], _0x2b3c4d = 0, _0x3c4d5e = 1, _0x4d5e6f = _0x1a2b3c[_0x2b3c4d];
+const _0x5e6f7a = _0x1a2b3c[_0x3c4d5e], _0x6f7a8b = console, _0x7a8b9c = _0x4d5e6f, _0x8b9c0d = _0x5e6f7a;
+eval(atob("Y29uc29sZS5sb2coImZpeHR1cmUgaW5lcnRlIik="));

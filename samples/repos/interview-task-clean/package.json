@@ -1,0 +1,8 @@
+{
+  "name": "todo-api-take-home",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "dev": "node src/server.js", "test": "jest", "prepare": "husky" },
+  "dependencies": { "express": "4.19.2" },
+  "devDependencies": { "jest": "29.7.0", "husky": "9.0.11" }
+}
