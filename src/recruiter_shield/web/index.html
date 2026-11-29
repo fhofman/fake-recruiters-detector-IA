@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recruiter Shield</title>
+  <meta name="description" content="Revisá un contacto de reclutamiento sospechoso antes de ejecutar nada.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z' fill='%233A3FD8'/%3E%3Cpath d='m11 16 4 4 7-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=1.2">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Recruiter Shield, nuevo caso">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z"/><path class="tick" d="m11 16 4 4 7-8"/></svg>
+      <span>Recruiter<b>Shield</b></span>
+    </a>
+    <div class="topbar-actions">
+      <span class="health" id="health" title="Estado de la API"><i></i><span>Conectando…</span></span>
+      <button class="ghost" id="btn-history" aria-haspopup="dialog">Casos</button>
+      <button class="ghost icon" id="btn-settings" aria-haspopup="dialog" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ============================ INTAKE ============================ -->
+    <section class="intake" aria-labelledby="intake-title">
+      <div class="intake-head">
+        <h1 id="intake-title">¿Te escribió un reclutador y algo no cierra?</h1>
+        <p class="lede">Pegá el mensaje, subí la búsqueda o pasá el repo de la prueba técnica. Lo revisamos <em>sin ejecutar nada</em>.</p>
+      </div>
+
+      <div class="examples" role="group" aria-label="Cargar un ejemplo">
+        <span>Probar con un ejemplo:</span>
+        <button type="button" class="chip" data-example="contagious">Prueba técnica con malware</button>
+        <button type="button" class="chip" data-example="legit">Oferta legítima</button>
+        <button type="button" class="chip" data-example="tasks">Tareas pagas con cripto</button>
+        <button type="button" class="chip" data-example="identity">Pedido de DNI y CBU</button>
+      </div>
+
+      <form id="case-form" novalidate>
+        <div class="case-banner" id="case-banner" hidden>
+          <div>
+            <strong>Siguiendo el caso <code id="case-banner-id"></code></strong>
+            <span>Agregá la respuesta del reclutador o material nuevo. Se suma a lo que ya analizamos.</span>
+          </div>
+          <button type="button" class="link" id="btn-new-case">Empezar otro caso</button>
+        </div>
+
+        <fieldset class="block">
+          <legend>Lo que te mandaron</legend>
+          <label class="field">
+            <span class="label">Mensaje del reclutador</span>
+            <textarea name="message" id="f-message" rows="7" maxlength="20000" placeholder="Pegá el mensaje tal cual llegó, con links y todo."></textarea>
+            <span class="hint"><span id="msg-count">0</span> / 20.000 caracteres</span>
+          </label>
+
+          <div class="field new-only">
+            <span class="label" id="channel-label">¿Por dónde te escribió?</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="channel-label">
+              <label><input type="radio" name="channel" value="linkedin"><span>LinkedIn</span></label>
+              <label><input type="radio" name="channel" value="email"><span>Email</span></label>
+              <label><input type="radio" name="channel" value="telegram"><span>Telegram</span></label>
+              <label><input type="radio" name="channel" value="whatsapp"><span>WhatsApp</span></label>
+              <label><input type="radio" name="channel" value="discord"><span>Discord</span></label>
+              <label><input type="radio" name="channel" value="other"><span>Otro</span></label>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="block">
+          <legend>Archivos y links</legend>
+
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="drop-hint">
+            <input type="file" id="f-file" name="file" accept="application/pdf,.pdf" hidden>
+            <div class="dz-empty">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg>
+              <strong>Subí el PDF de la búsqueda</strong>
+              <span id="drop-hint">Arrastralo acá o hacé clic. Hasta 10 MB.</span>
+            </div>
+            <div class="dz-file" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>
+              <div><strong id="dz-name"></strong><span id="dz-size"></span></div>
+              <button type="button" class="link" id="dz-remove">Quitar</button>
+            </div>
+          </div>
+
+          <label class="field">
+            <span class="label">Link a la búsqueda o al proceso</span>
+            <input type="url" name="document_url" id="f-document_url" inputmode="url" placeholder="https://docs.google.com/document/d/…">
+            <span class="hint">Google Docs, Drive, Slides, un PDF online o una página web.</span>
+          </label>
+
+          <label class="field">
+            <span class="label">Repositorio de la prueba técnica</span>
+            <input type="text" name="repo_url" id="f-repo_url" inputmode="url" placeholder="https://github.com/usuario/repo" spellcheck="false">
+            <span class="hint">Solo lo leemos: nunca se clona ni se ejecuta.</span>
+          </label>
+        </fieldset>
+
+        <details class="block who" id="who" open>
+          <summary><span>Quién te contactó</span><small>opcional, mejora la verificación</small></summary>
+          <div class="grid2">
+            <label class="field new-only">
+              <span class="label">Nombre</span>
+              <input type="text" name="sender_name" id="f-sender_name" maxlength="200" autocomplete="off" placeholder="Alex Turner">
+            </label>
+            <label class="field">
+              <span class="label">Email</span>
+              <input type="email" name="sender_email" id="f-sender_email" maxlength="320" autocomplete="off" placeholder="alex@empresa.com">
+            </label>
+            <label class="field new-only">
+              <span class="label">Empresa que dice representar</span>
+              <input type="text" name="claimed_company" id="f-claimed_company" maxlength="200" autocomplete="off" placeholder="DeFi Labs">
+            </label>
+            <label class="field new-only">
+              <span class="label">Web de la empresa</span>
+              <input type="text" name="company_website" id="f-company_website" maxlength="300" inputmode="url" placeholder="https://empresa.com">
+            </label>
+            <label class="field span2 new-only">
+              <span class="label">Perfil (LinkedIn u otra red)</span>
+              <input type="text" name="profile_url" id="f-profile_url" maxlength="500" inputmode="url" placeholder="https://www.linkedin.com/in/…">
+            </label>
+          </div>
+        </details>
+
+        <div class="form-error" id="form-error" role="alert" hidden></div>
+
+        <div class="submit-row">
+          <button type="submit" class="primary" id="btn-submit">
+            <span class="btn-label">Analizar contacto</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <span class="submit-hint">Con al menos una cosa alcanza: mensaje, PDF, link o repo.</span>
+        </div>
+      </form>
+    </section>
+
+    <!-- ============================ RESULTS ============================ -->
+    <section class="results" id="results" aria-live="polite" aria-labelledby="results-title">
+      <h2 id="results-title" class="sr-only">Resultado</h2>
+
+      <div class="empty" id="empty">
+        <div class="empty-art" aria-hidden="true">
+          <span class="node n1">Mensaje</span>
+          <span class="node n2">Identidad</span>
+          <span class="node n3">Repo</span>
+          <span class="node n4">Amenazas</span>
+          <span class="node n5">Documentos</span>
+          <span class="hub">Supervisor</span>
+        </div>
+        <h3>Cinco especialistas revisan cada caso</h3>
+        <p>Un supervisor decide a quién consultar según lo que vas aportando: el texto del mensaje, los documentos de la búsqueda, la identidad y el dominio de quien escribe, el código del repo y los patrones de campañas conocidas.</p>
+        <ul class="tells">
+          <li><b>Te piden clonar y correr algo</b> antes de la primera entrevista</li>
+          <li><b>Te mueven a Telegram o WhatsApp</b> enseguida</li>
+          <li><b>Te piden DNI, CBU o un depósito</b> para "activar" el puesto</li>
+        </ul>
+      </div>
+
+      <div class="trace" id="trace" hidden>
+        <div class="trace-head">
+          <span class="pulse" aria-hidden="true"></span>
+          <strong id="trace-title">Analizando el caso…</strong>
+          <span class="trace-time" id="trace-time">0,0 s</span>
+          <button type="button" class="link trace-toggle" id="trace-toggle" aria-expanded="true" hidden>Ocultar pasos</button>
+        </div>
+        <ol class="trace-list" id="trace-list"></ol>
+      </div>
+
+      <div class="verdict" id="verdict" hidden></div>
+    </section>
+  </main>
+
+  <!-- ============================ DIALOGS ============================ -->
+  <dialog id="dlg-history" class="sheet" aria-labelledby="history-title">
+    <div class="sheet-head">
+      <h3 id="history-title">Casos</h3>
+      <button class="ghost icon" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <form class="open-case" id="open-case-form">
+      <label class="field">
+        <span class="label">Abrir un caso por ID</span>
+        <div class="inline">
+          <input type="text" id="open-case-id" placeholder="p. ej. 3f9a1c2b7d4e5f60" pattern="[\w-]{6,64}" spellcheck="false" required>
+          <button type="submit" class="secondary">Abrir</button>
+        </div>
+      </label>
+    </form>
+    <h4>Recientes en este navegador</h4>
+    <ul class="history-list" id="history-list"></ul>
+    <p class="history-empty" id="history-empty">Todavía no analizaste ningún caso desde acá.</p>
+  </dialog>
+
+  <dialog id="dlg-settings" class="sheet" aria-labelledby="settings-title">
+    <div class="sheet-head">
+      <h3 id="settings-title">Ajustes</h3>
+      <button class="ghost icon" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <form id="settings-form">
+      <label class="field">
+        <span class="label">API key</span>
+        <input type="password" id="set-apikey" autocomplete="off" placeholder="Solo si el servidor la exige">
+        <span class="hint">Se manda en el header <code>X-API-Key</code> y queda guardada en este navegador.</span>
+      </label>
+      <label class="field">
+        <span class="label">URL de la API</span>
+        <input type="text" id="set-base" placeholder="Misma dirección que esta página" spellcheck="false">
+        <span class="hint">Dejalo vacío si la interfaz la sirve la propia API.</span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="set-stream" checked>
+        <span>Mostrar el avance de cada agente en vivo</span>
+      </label>
+      <div class="sheet-foot">
+        <a href="../docs" target="_blank" rel="noopener" id="link-docs">Ver la API (Swagger)</a>
+        <button type="submit" class="primary small">Guardar ajustes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="app.js?v=1.2"></script>
+</body>
+</html>

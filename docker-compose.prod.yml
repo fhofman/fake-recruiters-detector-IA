@@ -1,0 +1,39 @@
+# Producción: se suma al docker-compose.yml base.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# (o simplemente: ./run.sh prod)
+#
+# Qué cambia respecto del entorno local:
+# - Caddy publica SOLO los puertos 80/443, con HTTPS automático (Let's Encrypt) para $DOMAIN.
+# - API, Qdrant, Phoenix, Postgres y Redis quedan accesibles solo desde el propio servidor.
+# - La API corre en modo producción: sin fixtures locales, IDs de caso solo del servidor,
+#   rate limiting por IP real (X-Forwarded-For que reescribe Caddy) y sin detalles de errores en /health.
+
+services:
+  api:
+    environment:
+      ENVIRONMENT: prod
+      ALLOW_LOCAL_REPOS: "false"
+      ALLOW_CLIENT_THREAD_IDS: "false"
+      TRUST_PROXY_HEADERS: "true"
+      CLIENT_IP_HEADER: x-forwarded-for
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Definí DOMAIN en .env (por ejemplo fakerecruiter.xyz)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

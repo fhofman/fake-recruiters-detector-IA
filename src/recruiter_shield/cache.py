@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 class Cache(Protocol):
     async def get_json(self, key: str) -> Any | None: ...
     async def set_json(self, key: str, value: Any, ttl_s: int) -> None: ...
+    async def incr(self, key: str, ttl_s: int) -> int: ...
     async def close(self) -> None: ...
 
 
@@ -35,6 +36,13 @@ class MemoryCache:
 
     async def set_json(self, key: str, value: Any, ttl_s: int) -> None:
         self._data[key] = (time.monotonic() + ttl_s, json.dumps(value))
+
+    async def incr(self, key: str, ttl_s: int) -> int:
+        """Contador con vencimiento (para rate limiting)."""
+        current = await self.get_json(key) or 0
+        expires = self._data.get(key, (time.monotonic() + ttl_s, ""))[0]
+        self._data[key] = (expires, json.dumps(current + 1))
+        return current + 1
 
     async def close(self) -> None:
         self._data.clear()
@@ -66,6 +74,18 @@ class RedisCache:
             await self._redis.set(self._prefix + key, json.dumps(value), ex=ttl_s)
         except RedisError as exc:
             logger.warning("Redis SET falló: %s", exc)
+
+    async def incr(self, key: str, ttl_s: int) -> int:
+        """INCR + EXPIRE en una transacción. Si Redis falla, no bloquea (devuelve 0)."""
+        try:
+            async with self._redis.pipeline(transaction=True) as pipe:
+                pipe.incr(self._prefix + key)
+                pipe.expire(self._prefix + key, ttl_s, nx=True)
+                count, _ = await pipe.execute()
+            return int(count)
+        except RedisError as exc:
+            logger.warning("Redis INCR falló: %s", exc)
+            return 0
 
     async def close(self) -> None:
         await self._redis.aclose()

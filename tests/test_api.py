@@ -125,13 +125,23 @@ async def test_swagger_placeholders_are_ignored(make_client):
         "profile_url": "https://www.linkedin.com/in/daniel-garcia-bolivar-2861ab210/",
         "repo_url": "string",
         "channel": "linkedin",
-        "thread_id": "5B1-ATZICJlHCICmBffRnt0sPFG_S8XU_fzb7c9FiIU",
+        "thread_id": "string",
     }
     async with make_client() as c:
         r = await c.post("/v1/analyses", json=payload)
         assert r.status_code == 200, r.text
-        case = (await c.get(f"/v1/analyses/{payload['thread_id']}")).json()["case"]
+        case = (await c.get(f"/v1/analyses/{r.json()['thread_id']}")).json()["case"]
         assert case["sender_email"] is None and case["repo_url"] is None
         # un email mal escrito de verdad sigue siendo un error
         bad = await c.post("/v1/analyses", json={"message": "hola", "sender_email": "daniel@"})
         assert bad.status_code == 422
+
+
+async def test_web_ui_is_served(make_client):
+    async with make_client(api_key="secreta") as c:
+        root = await c.get("/")
+        assert root.status_code in (302, 307) and root.headers["location"] == "/ui/"
+        page = await c.get("/ui/")
+        assert page.status_code == 200 and "Recruiter Shield" in page.text
+        assert (await c.get("/ui/app.js")).status_code == 200
+        assert (await c.get("/ui/styles.css")).status_code == 200

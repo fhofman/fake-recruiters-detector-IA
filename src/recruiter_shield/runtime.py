@@ -146,6 +146,7 @@ async def open_runtime(
                     max_bytes=settings.document_max_bytes,
                     max_chars=settings.document_max_chars,
                     check_host=settings.document_block_private_hosts,
+                    max_pages=settings.document_max_pdf_pages,
                 )
             ),
             lookup_domain=make_lookup_domain_tool(RdapClient(client, cache, settings.rdap_url, settings.cache_ttl_s)),
@@ -169,7 +170,8 @@ def _session_ctx(thread_id: str) -> Any:
 
 
 def new_thread_id() -> str:
-    return uuid.uuid4().hex[:16]
+    """ID de caso de 128 bits: imposible de adivinar, porque quien lo tiene puede leer el caso."""
+    return uuid.uuid4().hex
 
 
 def _config(thread_id: str) -> dict[str, Any]:

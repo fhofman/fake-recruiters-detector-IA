@@ -62,6 +62,24 @@ class Settings(BaseSettings):
     document_max_bytes: int = 10 * 1024 * 1024
     document_max_chars: int = 30_000
     document_block_private_hosts: bool = True
+    document_max_pdf_pages: int = 50
+
+    # --- Seguridad para exponer el sitio en Internet ---
+    allow_client_thread_ids: bool = Field(
+        default=False,
+        description="Si es False, solo el servidor crea IDs de caso (128 bits) y un thread_id desconocido da 404.",
+    )
+    rate_limit_per_ip_hour: int = Field(default=20, ge=0, description="Análisis por IP y por hora (0 = sin límite).")
+    rate_limit_global_day: int = Field(default=500, ge=0, description="Tope diario total, protege el gasto de LLM.")
+    trust_proxy_headers: bool = Field(
+        default=False, description="Tomar la IP del cliente del header del proxy (solo si la app está detrás de uno)."
+    )
+    client_ip_header: str = Field(
+        default="x-forwarded-for",
+        description="Header con la IP real: x-forwarded-for detrás de Caddy, cf-connecting-ip detrás de Cloudflare.",
+    )
+    max_request_bytes: int = 12 * 1024 * 1024
+    docs_enabled: bool = True
 
     # --- Grafo ---
     supervisor_max_steps: int = 8

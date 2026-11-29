@@ -6,6 +6,7 @@
 #   ./run.sh test       corre los tests automáticos dentro del contenedor
 #   ./run.sh logs       sigue los logs de la API
 #   ./run.sh down       apaga todo (los datos quedan en volúmenes)
+#   ./run.sh prod       producción en un servidor: HTTPS con Caddy para $DOMAIN (ver docs/DEPLOY.md)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -42,6 +43,7 @@ case "${1:-up}" in
     cat <<EOF
 
 🛡️  Recruiter Shield está corriendo
+   Interfaz web:   $API_URL/ui/
    API + Swagger:  $API_URL/docs
    Phoenix (trazas): http://localhost:6006
    Qdrant:          http://localhost:6333/dashboard
@@ -53,6 +55,16 @@ EOF
   restart) docker compose restart api; wait_api ;;
   test) docker compose run --rm --no-deps -e CHECKPOINTER=memory api sh -c "pip install -q --user pytest pytest-asyncio && python -m pytest -q" ;;
   logs) docker compose logs -f api ;;
-  down) docker compose down ;;
-  *) echo "Uso: ./run.sh [up|scenarios|restart|test|logs|down]"; exit 1 ;;
+  down) docker compose -f docker-compose.yml -f docker-compose.prod.yml down 2>/dev/null || docker compose down ;;
+  prod)
+    need docker; ensure_env
+    grep -qE '^DOMAIN=.+' .env || { echo "❌ Definí DOMAIN en .env (por ejemplo DOMAIN=fakerecruiter.xyz)"; exit 1; }
+    if ! grep -qE '^POSTGRES_PASSWORD=.{12,}' .env; then
+      echo "❌ Definí POSTGRES_PASSWORD en .env (12+ caracteres). Sugerencia: $(openssl rand -hex 16 2>/dev/null || echo 'una contraseña larga')"; exit 1
+    fi
+    docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+    wait_api
+    echo "🌐 Publicado en https://$(grep -E '^DOMAIN=' .env | cut -d= -f2)  (Phoenix: ssh -L 6006:localhost:6006 <servidor>)"
+    ;;
+  *) echo "Uso: ./run.sh [up|scenarios|restart|test|logs|down|prod]"; exit 1 ;;
 esac

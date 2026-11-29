@@ -9,11 +9,13 @@ import re
 import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Security, UploadFile, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import APIKeyHeader
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from sse_starlette.sse import EventSourceResponse
 
@@ -22,11 +24,13 @@ from recruiter_shield.config import Settings, get_settings
 from recruiter_shield.observability import setup_logging, setup_tracing
 from recruiter_shield.runtime import Runtime, get_thread, new_thread_id, open_runtime, run_turn, stream_turn
 from recruiter_shield.schemas import AnalysisRequest, AnalysisResponse, CaseInput, FollowUpRequest, ThreadSummary
+from recruiter_shield.security import RateLimiter, make_security_middleware
 from recruiter_shield.tools.documents import DocumentError, extract_pdf
 
 logger = logging.getLogger(__name__)
 THREAD_ID_RE = re.compile(r"^[\w-]{6,64}$")
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
 def get_runtime(request: Request) -> Runtime:
@@ -57,14 +61,31 @@ def create_app(settings: Settings | None = None, runtime_factory: Any = None) ->
             "agentes coordinados por un Supervisor (LangGraph) y análisis estático de repositorios."
         ),
         lifespan=lifespan,
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url="/redoc" if settings.docs_enabled else None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
+    app.middleware("http")(make_security_middleware(settings))
 
     def require_api_key(key: Annotated[str | None, Security(api_key_header)]) -> None:
         expected = settings.api_key.get_secret_value() if settings.api_key else None
         if expected and not (key and secrets.compare_digest(key, expected)):
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "X-API-Key inválida o ausente")
 
+    async def rate_limit(request: Request, runtime: RuntimeDep) -> None:
+        await RateLimiter(runtime.cache, settings).check(request)
+
     auth = [Depends(require_api_key)]
+    # Los endpoints que disparan el LLM llevan además rate limiting (protege el gasto de la API key)
+    costly = [Depends(require_api_key), Depends(rate_limit)]
+
+    async def resolve_thread(runtime: Runtime, thread_id: str | None) -> str:
+        """Por defecto solo el servidor crea IDs: un thread_id desconocido no abre un caso nuevo (evita IDs débiles)."""
+        if not thread_id:
+            return new_thread_id()
+        if not settings.allow_client_thread_ids and await get_thread(runtime, thread_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Caso inexistente: omití thread_id para empezar uno nuevo")
+        return thread_id
 
     @app.exception_handler(ValidationError)
     async def _validation_error(_: Request, exc: ValidationError) -> JSONResponse:
@@ -73,27 +94,30 @@ def create_app(settings: Settings | None = None, runtime_factory: Any = None) ->
 
     @app.get("/health", tags=["ops"])
     async def health(runtime: RuntimeDep) -> dict[str, Any]:
-        return {"status": "ok", "version": __version__, "components": runtime.health}
+        components = runtime.health
+        if settings.environment == "prod":  # no exponer mensajes de error internos
+            components = {k: v.split(":")[0].split(" (")[0] for k, v in components.items()}
+        return {"status": "ok", "version": __version__, "components": components}
 
     @app.post(
         "/v1/analyses",
         response_model=AnalysisResponse,
         tags=["analyses"],
-        dependencies=auth,
+        dependencies=costly,
         summary="Analiza un contacto de reclutamiento (nuevo caso o continuación con thread_id)",
     )
     async def create_analysis(body: AnalysisRequest, runtime: RuntimeDep) -> AnalysisResponse:
-        thread_id = body.thread_id or new_thread_id()
+        thread_id = await resolve_thread(runtime, body.thread_id)
         return await run_turn(runtime, thread_id, body.model_dump(exclude={"thread_id"}))
 
     @app.post(
         "/v1/analyses/stream",
         tags=["analyses"],
-        dependencies=auth,
+        dependencies=costly,
         summary="Igual que POST /v1/analyses pero emite eventos SSE por cada agente",
     )
     async def create_analysis_stream(body: AnalysisRequest, runtime: RuntimeDep) -> EventSourceResponse:
-        thread_id = body.thread_id or new_thread_id()
+        thread_id = await resolve_thread(runtime, body.thread_id)
 
         async def events() -> AsyncIterator[dict[str, str]]:
             yield {"event": "thread", "data": json.dumps({"thread_id": thread_id})}
@@ -106,7 +130,7 @@ def create_app(settings: Settings | None = None, runtime_factory: Any = None) ->
         "/v1/analyses/upload",
         response_model=AnalysisResponse,
         tags=["analyses"],
-        dependencies=auth,
+        dependencies=costly,
         summary="Analiza subiendo un PDF (búsqueda, proceso, prueba técnica). Todos los campos son opcionales",
         description=(
             "Formulario multipart. Mandá al menos una cosa: el PDF, el mensaje, un link o el repositorio. "
@@ -149,9 +173,24 @@ def create_app(settings: Settings | None = None, runtime_factory: Any = None) ->
             if len(data) > settings.document_max_bytes:
                 raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "El PDF supera el tamaño máximo")
             try:
-                doc = await asyncio.to_thread(extract_pdf, data, file.filename, "upload", settings.document_max_chars)
+                doc = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        extract_pdf,
+                        data,
+                        file.filename[:200],
+                        "upload",
+                        settings.document_max_chars,
+                        None,
+                        settings.document_max_pdf_pages,
+                    ),
+                    timeout=30,
+                )
             except DocumentError as exc:
                 raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+            except TimeoutError as exc:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_CONTENT, "El PDF tardó demasiado en procesarse"
+                ) from exc
             documents.append(doc.model_dump(mode="json"))
 
         if documents:
@@ -164,13 +203,14 @@ def create_app(settings: Settings | None = None, runtime_factory: Any = None) ->
             # Sin PDF se exige al menos mensaje, link o repo (validador de AnalysisRequest)
             request = AnalysisRequest.model_validate(fields)
             case, tid = CaseInput.model_validate(request.model_dump(exclude={"thread_id"})), request.thread_id
-        return await run_turn(runtime, tid or new_thread_id(), {**case.model_dump(), "documents": documents})
+        tid = await resolve_thread(runtime, tid)
+        return await run_turn(runtime, tid, {**case.model_dump(), "documents": documents})
 
     @app.post(
         "/v1/analyses/{thread_id}/messages",
         response_model=AnalysisResponse,
         tags=["analyses"],
-        dependencies=auth,
+        dependencies=costly,
         summary="Agrega un mensaje nuevo al caso (p. ej. la respuesta del reclutador)",
     )
     async def follow_up(thread_id: str, body: FollowUpRequest, runtime: RuntimeDep) -> AnalysisResponse:
@@ -190,6 +230,15 @@ def create_app(settings: Settings | None = None, runtime_factory: Any = None) ->
         if summary is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Caso inexistente")
         return summary
+
+    # Interfaz web (HTML/CSS/JS estáticos, sin build). La API key la manda el propio navegador.
+    if WEB_DIR.is_dir():
+
+        @app.get("/", include_in_schema=False)
+        async def root() -> RedirectResponse:
+            return RedirectResponse("/ui/")
+
+        app.mount("/ui", StaticFiles(directory=WEB_DIR, html=True), name="ui")
 
     return app
 

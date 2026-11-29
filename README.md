@@ -124,6 +124,7 @@ git clone <este repo> && cd fake-recruiters-detector-IA
 
 Cuando termina:
 
+- **Interfaz web:** http://localhost:8000/ (formulario completo, subida de PDF, avance de los agentes en vivo, seguimiento de casos)
 - **Swagger / OpenAPI:** http://localhost:8000/docs
 - **Phoenix (trazas):** http://localhost:6006
 - **Qdrant dashboard:** http://localhost:6333/dashboard
@@ -257,6 +258,19 @@ curl -s localhost:8000/v1/analyses/<thread_id> | jq '{turns, risk: .verdict.risk
 
 ---
 
+## Seguridad y publicación
+
+El sitio está preparado para exponerse en Internet: rate limiting por IP y tope diario (protege el gasto
+del LLM), IDs de caso de 128 bits generados solo por el servidor, protección SSRF con verificación de la IP
+real del socket, límites de tamaño y de páginas para PDFs, CSP y headers de seguridad en la interfaz web, y
+servicios internos (Qdrant, Phoenix, Postgres, Redis) escuchando solo en `127.0.0.1`.
+
+Para producción: `./run.sh prod` levanta todo detrás de **Caddy con HTTPS automático** para el dominio de
+`DOMAIN`. La guía completa (hosting gratis o económico, DNS, firewall, operación) está en
+[`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+---
+
 ## Decisiones de diseño
 
 - **Evidencia antes que opinión.** Las reglas deterministas aportan evidencia verificable (archivo, línea,
@@ -279,7 +293,9 @@ curl -s localhost:8000/v1/analyses/<thread_id> | jq '{turns, risk: .verdict.risk
 
 ```
 ├── run.sh                    # despliegue en un comando
-├── docker-compose.yml        # API + Postgres + Redis + Qdrant + Phoenix
+├── docker-compose.yml        # API + Postgres + Redis + Qdrant + Phoenix (puertos solo en localhost)
+├── docker-compose.prod.yml   # producción: Caddy con HTTPS + modo seguro de la API
+├── deploy/Caddyfile          # proxy reverso y certificados para $DOMAIN
 ├── Dockerfile
 ├── .env.example              # toda la configuración
 ├── knowledge_base/           # base de conocimiento del RAG (markdown + frontmatter con fuentes)
@@ -298,6 +314,7 @@ curl -s localhost:8000/v1/analyses/<thread_id> | jq '{turns, risk: .verdict.risk
 │   ├── runtime.py            # composition root + servicio de casos
 │   ├── checkpointer.py       # Postgres / SQLite / memoria
 │   ├── observability.py      # logging + Phoenix
+│   ├── security.py           # rate limiting, headers de seguridad, límite de tamaño
 │   ├── cache.py, llm.py, config.py, schemas.py
 └── tests/                    # tools, grafo (incluye persistencia y fallback sin LLM), API, RAG
 ```

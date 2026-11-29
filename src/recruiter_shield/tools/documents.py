@@ -13,6 +13,7 @@ import asyncio
 import io
 import ipaddress
 import logging
+import os
 import re
 import socket
 from html import unescape
@@ -104,9 +105,14 @@ def _pdf_active_content(data: bytes) -> list[tuple[str, Severity]]:
 
 
 def extract_pdf(
-    data: bytes, name: str, source: Literal["upload", "url"], max_chars: int, url: str | None = None
+    data: bytes,
+    name: str,
+    source: Literal["upload", "url"],
+    max_chars: int,
+    url: str | None = None,
+    max_pages: int = 50,
 ) -> ExtractedDocument:
-    """Sincrónica (CPU): llamarla con asyncio.to_thread."""
+    """Sincrónica (CPU): llamarla con asyncio.to_thread. Lee como máximo `max_pages` páginas (anti-DoS)."""
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
 
@@ -121,16 +127,26 @@ def extract_pdf(
                 raise DocumentError("El PDF está protegido con contraseña") from exc
         parts: list[str] = []
         links: list[str] = []
-        for page in reader.pages:
-            parts.append(page.extract_text() or "")
+        total = 0
+        for page in reader.pages[:max_pages]:
+            if total > max_chars:
+                break
+            page_text = page.extract_text() or ""
+            total += len(page_text)
+            parts.append(page_text)
             for annot in page.get("/Annots") or []:
                 obj = annot.get_object()
                 action = obj.get("/A")
                 uri = action.get_object().get("/URI") if action else None
                 if uri:
                     links.append(str(uri))
+    except DocumentError:
+        raise
     except PdfReadError as exc:
         raise DocumentError(f"No se pudo leer el PDF: {exc}") from exc
+    except Exception as exc:  # PDFs malformados pueden romper el parser de muchas formas: nunca un 500
+        logger.warning("PDF ilegible (%s): %s", type(exc).__name__, exc)
+        raise DocumentError("No se pudo leer el PDF (archivo dañado o con un formato no soportado)") from exc
 
     text = "\n".join(parts).strip()
     links = list(dict.fromkeys([*links, *(u.rstrip(".,;:") for u in URL_RE.findall(text))]))
@@ -176,9 +192,26 @@ async def assert_public_host(url: str) -> None:
     except socket.gaierror as exc:
         raise DocumentError(f"No se pudo resolver {parsed.hostname}") from exc
     for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+        if not is_public_ip(info[4][0]):
             raise DocumentError("El link apunta a una red privada o local")
+
+
+def _peer_ip(resp: httpx.Response) -> str | None:
+    stream = resp.extensions.get("network_stream")
+    try:
+        addr = stream.get_extra_info("server_addr") if stream is not None else None
+    except Exception:
+        return None
+    return addr[0] if addr else None
+
+
+def is_public_ip(value: str) -> bool:
+    ip = ipaddress.ip_address(value)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return not (
+        ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+    )
 
 
 def _looks_like_google_login(resp: httpx.Response) -> bool:
@@ -191,11 +224,16 @@ def _looks_like_google_login(resp: httpx.Response) -> bool:
 
 
 class DocumentFetcher:
-    def __init__(self, client: httpx.AsyncClient, *, max_bytes: int, max_chars: int, check_host: bool = True) -> None:
+    def __init__(
+        self, client: httpx.AsyncClient, *, max_bytes: int, max_chars: int, check_host: bool = True, max_pages: int = 50
+    ) -> None:
         self._client = client
         self._max_bytes = max_bytes
         self._max_chars = max_chars
         self._check_host = check_host
+        # Con un proxy HTTP de salida la IP del socket es la del proxy: ahí solo vale el chequeo previo.
+        self._behind_proxy = any(os.environ.get(v) for v in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"))
+        self._max_pages = max_pages
 
     async def _get(self, url: str) -> httpx.Response:
         """GET con redirecciones manuales (cada salto se valida) y límite de tamaño."""
@@ -203,6 +241,11 @@ class DocumentFetcher:
             if self._check_host:
                 await assert_public_host(url)
             async with self._client.stream("GET", url, follow_redirects=False) as resp:
+                # Segunda barrera contra DNS rebinding: la IP a la que realmente se conectó httpx también
+                # tiene que ser pública. Se verifica antes de leer el cuerpo, así nada interno se devuelve.
+                peer = _peer_ip(resp) if self._check_host else None
+                if peer and not self._behind_proxy and not is_public_ip(peer):
+                    raise DocumentError("El link apunta a una red privada o local")
                 if resp.is_redirect and "location" in resp.headers:
                     url = urljoin(str(resp.url), resp.headers["location"])
                     continue
@@ -236,7 +279,9 @@ class DocumentFetcher:
         ctype = resp.headers.get("content-type", "").lower()
         name = urlparse(url).path.rsplit("/", 1)[-1] or urlparse(url).hostname or "documento"
         if resp.content.startswith(b"%PDF") or "application/pdf" in ctype:
-            return await asyncio.to_thread(extract_pdf, resp.content, name, "url", self._max_chars, url)
+            return await asyncio.to_thread(
+                extract_pdf, resp.content, name[:200], "url", self._max_chars, url, self._max_pages
+            )
         if "text/html" in ctype and kind is None:
             text, doc_kind = html_to_text(resp.text), "html"
         elif ctype.startswith("text/") or kind in ("google_doc", "google_slides", "google_sheet"):
