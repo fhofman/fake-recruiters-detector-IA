@@ -9,9 +9,12 @@ from datetime import UTC, datetime
 from pathlib import PurePosixPath
 
 from recruiter_shield.schemas import Finding, Severity
-from recruiter_shield.tools.repo_source import DISGUISE_EXT, RepoSnapshot
+from recruiter_shield.tools.repo_source import DISGUISE_EXT, RepoMeta, RepoSnapshot
 from recruiter_shield.tools.similarity import closest
 
+ESTABLISHED_MIN_DAYS = 2 * 365
+ESTABLISHED_MIN_STARS = 1000
+ESTABLISHED_MIN_COMMITS = 100
 LIFECYCLE_SCRIPTS = ("preinstall", "install", "postinstall", "prepare", "prepublish")
 BENIGN_SCRIPT_RE = re.compile(
     r"^(husky( install)?|patch-package( [\w./=@ -]+)?|node-gyp rebuild|prisma generate|ngcc|electron-builder install-app-deps"
@@ -449,6 +452,39 @@ def scan_reputation(snapshot: RepoSnapshot, now: datetime | None = None) -> list
     return out
 
 
+def is_established(meta: RepoMeta, now: datetime | None = None) -> bool:
+    """Proyecto consolidado: exige antigüedad, estrellas Y commits a la vez (cada dato solo es fácil de inflar).
+
+    Si falta algún dato (por ejemplo, GitHub no devolvió los commits) no se lo considera consolidado.
+    """
+    if meta.is_fork or meta.created_at is None or meta.commit_count is None:
+        return False
+    age = ((now or datetime.now(UTC)) - meta.created_at).days
+    return (
+        age >= ESTABLISHED_MIN_DAYS
+        and meta.stars >= ESTABLISHED_MIN_STARS
+        and meta.commit_count >= ESTABLISHED_MIN_COMMITS
+    )
+
+
+def moderate_by_reputation(findings: list[Finding]) -> list[Finding]:
+    """Baja la severidad de señales que en un proyecto consolidado suelen ser tooling normal, sin ocultarlas.
+
+    Un repo conocido también puede ser comprometido: no se toca nada de .vscode/ ni la ejecución automática, el
+    acceso a credenciales, las dependencias de campañas conocidas ni el código disfrazado (críticos).
+    """
+    out: list[Finding] = []
+    for f in findings:
+        in_vscode = ".vscode/" in (f.location or "")
+        tooling = f.category in {"repo_install_script", "repo_remote_payload"}
+        minor = f.category in {"repo_obfuscation", "repo_sensitive_access"} and f.severity != Severity.CRITICAL
+        if (tooling or minor) and not in_vscode:
+            grave = f.severity in (Severity.CRITICAL, Severity.HIGH)
+            f = f.model_copy(update={"severity": Severity.LOW if grave and tooling else Severity.INFO})
+        out.append(f)
+    return out
+
+
 def scan_repository(snapshot: RepoSnapshot) -> list[Finding]:
     findings: list[Finding] = []
     for path, text in snapshot.files.items():
@@ -464,4 +500,18 @@ def scan_repository(snapshot: RepoSnapshot) -> list[Finding]:
     for f in findings:
         key = (f.title, (f.location or "").split(":")[0])
         unique.setdefault(key, f)
-    return list(unique.values())
+    result = list(unique.values())
+    if is_established(snapshot.meta):
+        meta = snapshot.meta
+        result = moderate_by_reputation(result)
+        result.append(
+            _f(
+                "positive_signal",
+                "Proyecto consolidado: varios años de historia, muchas estrellas y commits",
+                f"{meta.full_name}: creado en {meta.created_at:%Y}, {meta.stars} estrellas, {meta.commit_count} commits",
+                Severity.INFO,
+                None,
+                0.8,
+            )
+        )
+    return result
