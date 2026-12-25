@@ -3,7 +3,7 @@ from pathlib import Path
 import httpx
 
 from recruiter_shield.agents.nodes import is_grounded
-from recruiter_shield.agents.scoring import REPO_UNREADABLE_TITLE, compute_score
+from recruiter_shield.agents.scoring import REPO_UNREADABLE_TITLE, compute_score, repo_evidence
 from recruiter_shield.runtime import get_thread, open_runtime, run_turn
 from recruiter_shield.schemas import Finding, RiskLevel, Severity
 from tests.fakes import FakeLLM, rdap_handler
@@ -53,6 +53,18 @@ def test_scoring_floors():
     score, level = compute_score([exec_req, repo])
     assert score >= 92 and level == RiskLevel.CRITICAL
     assert compute_score([])[1] == RiskLevel.LOW
+
+
+def test_repo_evidence_needs_a_critical_or_two_kinds_of_signal():
+    def f(category, severity):
+        return Finding(category=category, title=category, evidence="x", severity=severity, source="repo_inspector")
+
+    script = f("repo_install_script", Severity.HIGH)
+    assert repo_evidence([]) == (False, False)
+    assert repo_evidence([f("repo_remote_payload", Severity.MEDIUM)]) == (False, False)
+    assert repo_evidence([script, script]) == (True, False)
+    assert repo_evidence([script, f("repo_remote_payload", Severity.HIGH)]) == (True, True)
+    assert repo_evidence([f("repo_auto_execution", Severity.CRITICAL)]) == (True, True)
 
 
 async def test_malicious_case_is_critical(runtime):

@@ -14,7 +14,7 @@ from recruiter_shield.tools.similarity import closest
 
 LIFECYCLE_SCRIPTS = ("preinstall", "install", "postinstall", "prepare", "prepublish")
 BENIGN_SCRIPT_RE = re.compile(
-    r"^(husky( install)?|patch-package|node-gyp rebuild|prisma generate|ngcc|electron-builder install-app-deps"
+    r"^(husky( install)?|patch-package( [\w./=@ -]+)?|node-gyp rebuild|prisma generate|ngcc|electron-builder install-app-deps"
     r"|is-ci \|\| husky( install)?|npx husky( install)?|svelte-kit sync|nuxt prepare|tsc|npm run build)$"
 )
 KNOWN_BAD_PACKAGES = {"jsonwebauth"}  # documentado en campañas Contagious Interview
@@ -70,9 +70,11 @@ REMOTE_EXEC_RE = re.compile(
     r"|powershell[^\n]{0,40}-(enc|e|encodedcommand)\b|iex\s*\(|Invoke-Expression",
     re.I,
 )
+# Las IP locales y privadas (127.x, 10.x, 192.168.x…) son servidores de desarrollo: no pueden alojar un payload remoto
 PAYLOAD_HOST_RE = re.compile(
     r"(jsonkeeper\.com|jsonsilo\.com|api\.npoint\.io|npoint\.io|pastebin\.com/raw|paste\.ee|hastebin"
-    r"|[\w-]+\.vercel\.app/api|https?://\d{1,3}(?:\.\d{1,3}){3}:\d{2,5})",
+    r"|[\w-]+\.vercel\.app/api"
+    r"|https?://(?!127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)\d{1,3}(?:\.\d{1,3}){3}:\d{2,5})",
     re.I,
 )
 DYNAMIC_EXEC_RE = re.compile(

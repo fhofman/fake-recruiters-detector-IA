@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from recruiter_shield.agents import prompts
 from recruiter_shield.agents.reporting import fallback_report
-from recruiter_shield.agents.scoring import REPO_CATEGORIES, REPO_UNREADABLE_TITLE, compute_score, dedupe, rank
+from recruiter_shield.agents.scoring import REPO_UNREADABLE_TITLE, compute_score, dedupe, rank, repo_evidence
 from recruiter_shield.agents.state import AgentState, Deps
 from recruiter_shield.schemas import (
     WORKERS,
@@ -433,9 +433,7 @@ class Nodes:
 
         new: list[Finding] = []
         categories = {f.category for f in negatives}
-        strong_repo = any(
-            f.category in REPO_CATEGORIES and f.severity in (Severity.HIGH, Severity.CRITICAL) for f in negatives
-        )
+        strong_repo, conclusive_repo = repo_evidence(negatives)
         matched = [r for r in refs.values() if r.doc_id in CAMPAIGN_DOCS]
         if matched and ("code_execution_request" in categories or strong_repo):
             new.append(
@@ -443,9 +441,9 @@ class Nodes:
                     category="known_campaign",
                     title="Coincide con campañas documentadas de entrevistas falsas (Contagious Interview)",
                     evidence="Patrones: " + ", ".join(r.title for r in matched[:3]),
-                    severity=Severity.CRITICAL if strong_repo else Severity.HIGH,
+                    severity=Severity.CRITICAL if conclusive_repo else Severity.HIGH,
                     source="threat_intel",
-                    confidence=0.8 if strong_repo else 0.65,
+                    confidence=0.8 if conclusive_repo else 0.65,
                 )
             )
         note = f"{len(chunks)} fragmentos recuperados de {len(refs)} documentos"

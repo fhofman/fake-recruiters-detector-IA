@@ -17,6 +17,17 @@ REPO_UNREADABLE_TITLE = "No se pudo analizar el repositorio"
 SEVERITY_ORDER = [Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO]
 
 
+def repo_evidence(findings: list[Finding]) -> tuple[bool, bool]:
+    """(hay señales fuertes en el repo, son concluyentes).
+
+    Una sola clase de señal alta (por ejemplo, un postinstall propio) también aparece en repos legítimos. Es
+    concluyente si hay una señal crítica o si se combinan señales altas de dos o más categorías.
+    """
+    strong = [f for f in findings if f.category in REPO_CATEGORIES and f.severity in (Severity.HIGH, Severity.CRITICAL)]
+    conclusive = any(f.severity == Severity.CRITICAL for f in strong) or len({f.category for f in strong}) >= 2
+    return bool(strong), conclusive
+
+
 def dedupe(findings: list[Finding]) -> list[Finding]:
     seen: dict[tuple[str, str, str], Finding] = {}
     for f in findings:
@@ -50,9 +61,7 @@ def compute_score(findings: list[Finding]) -> tuple[int, RiskLevel]:
 
     # Reglas de escalamiento: combinaciones que por sí solas justifican un piso de riesgo
     categories = {f.category for f in negatives}
-    strong_repo = any(
-        f.category in REPO_CATEGORIES and f.severity in (Severity.HIGH, Severity.CRITICAL) for f in negatives
-    )
+    strong_repo, _ = repo_evidence(negatives)
     if any(f.severity == Severity.CRITICAL and f.confidence >= 0.8 for f in negatives):
         score = max(score, 85)
     if "code_execution_request" in categories and strong_repo:
