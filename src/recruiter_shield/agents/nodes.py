@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from recruiter_shield.agents import prompts
 from recruiter_shield.agents.reporting import fallback_report
-from recruiter_shield.agents.scoring import REPO_CATEGORIES, compute_score, dedupe, rank
+from recruiter_shield.agents.scoring import REPO_CATEGORIES, REPO_UNREADABLE_TITLE, compute_score, dedupe, rank
 from recruiter_shield.agents.state import AgentState, Deps
 from recruiter_shield.schemas import (
     WORKERS,
@@ -365,7 +365,7 @@ class Nodes:
         if not result.get("ok"):
             f = Finding(
                 category="repo_reputation",
-                title="No se pudo analizar el repositorio",
+                title=REPO_UNREADABLE_TITLE,
                 evidence=str(result.get("error"))[:400],
                 severity=Severity.INFO,
                 source="repo_inspector",
@@ -459,6 +459,8 @@ class Nodes:
     # ----------------------------------------------------------- report_writer
     async def report_writer(self, state: AgentState) -> dict[str, Any]:
         findings = rank(dedupe(_findings(state)))
+        if state.get("repo_assessment"):  # en un turno posterior sí se pudo leer el repo
+            findings = [f for f in findings if f.title != REPO_UNREADABLE_TITLE]
         score, level = compute_score(findings)
         red_flags = [f for f in findings if f.category != "positive_signal"][:10]
         positives = [f.title for f in findings if f.category == "positive_signal"]

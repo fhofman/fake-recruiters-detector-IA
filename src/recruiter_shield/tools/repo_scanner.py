@@ -84,8 +84,12 @@ CHILD_PROCESS_RE = re.compile(
 )
 OBFUSCATED_ID_RE = re.compile(r"_0x[0-9a-f]{4,6}", re.I)
 BASE64_BLOB_RE = re.compile(r"['\"`]([A-Za-z0-9+/]{200,}={0,2})['\"`]")
+# "Cookies", "Login Data" y "Local State" son archivos del perfil de Chrome, pero también palabras comunes en
+# código web (signedCookies, "// Local State" en React): solo cuentan si aparecen como parte de una ruta.
 SENSITIVE_RE = re.compile(
-    r"(Login Data|Local State|Cookies\b|\.ssh/|id_rsa|\.aws/credentials|Keychain|keychain-db"
+    r"([/\\'\"`](?:Login Data|Local State)\b"
+    r"|(?:Default|Network|User Data|Profile \d+)(?:[/\\]+|['\"`]\s*,\s*['\"`])Cookies\b"
+    r"|\bjoin\([^)]*['\"`]Cookies['\"`]|\bcookies\.sqlite\b|\.ssh/|id_rsa|\.aws/credentials|Keychain|keychain-db"
     r"|nkbihfbeogaeaoehlefnkodbefgpgknn|bfnaelmomeimhlpmgjnjophhpkkoljpa|Exodus|Electrum|solana/id\.json)",
 )
 JS_HINT_RE = re.compile(r"\b(require\(|function\s*\(|const\s+\w+\s*=|=>|eval\(|module\.exports)")

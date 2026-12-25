@@ -5,7 +5,7 @@
 # Qué cambia respecto del entorno local:
 # - Caddy publica SOLO los puertos 80/443, con HTTPS automático (Let's Encrypt) para $DOMAIN.
 # - API, Qdrant, Phoenix, Postgres y Redis quedan accesibles solo desde el propio servidor.
-# - La API corre en modo producción: sin fixtures locales, IDs de caso solo del servidor,
+# - La API corre en modo producción: sin fixtures locales (salvo el de la demo), IDs de caso solo del servidor,
 #   rate limiting por IP real (X-Forwarded-For que reescribe Caddy) y sin detalles de errores en /health.
 
 services:

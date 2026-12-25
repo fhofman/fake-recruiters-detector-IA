@@ -229,14 +229,21 @@ class LocalRepoSource:
         return await asyncio.to_thread(self._read_sync, repo_url.removeprefix("local://"))
 
 
+# Fixture inerte que usa el ejemplo "Prueba técnica con malware" de la web: se puede analizar también en prod.
+DEMO_REPOS = frozenset({"local://interview-task-malicious"})
+
+
 class CompositeRepoSource:
-    def __init__(self, github: RepoSource, local: RepoSource | None) -> None:
+    """Con `allow_all_local=False` (prod) solo se leen los fixtures de DEMO_REPOS."""
+
+    def __init__(self, github: RepoSource, local: RepoSource, *, allow_all_local: bool) -> None:
         self._github = github
         self._local = local
+        self._allow_all_local = allow_all_local
 
     async def fetch(self, repo_url: str) -> RepoSnapshot:
         if repo_url.startswith("local://"):
-            if self._local is None:
+            if not self._allow_all_local and repo_url not in DEMO_REPOS:
                 raise RepoFetchError("Repos locales deshabilitados (ALLOW_LOCAL_REPOS=false)")
             return await self._local.fetch(repo_url)
         return await self._github.fetch(repo_url)

@@ -56,7 +56,7 @@ class Settings(BaseSettings):
     repo_max_scanned_files: int = 120
     allow_local_repos: bool = Field(
         default=False,
-        description="Permite repo_url con esquema local:// (fixtures de samples/). Solo para dev.",
+        description="Permite repo_url con esquema local:// (fixtures de samples/). Solo para dev; el de la demo web anda siempre.",
     )
     local_repos_dir: Path = Path("samples/repos")
     document_max_bytes: int = 10 * 1024 * 1024

@@ -56,16 +56,12 @@ def build_repo_source(settings: Settings, client: httpx.AsyncClient, cache: Cach
         max_file_bytes=settings.repo_max_file_bytes,
         cache_ttl_s=settings.cache_ttl_s,
     )
-    local = (
-        LocalRepoSource(
-            settings.local_repos_dir,
-            max_scanned=settings.repo_max_scanned_files,
-            max_file_bytes=settings.repo_max_file_bytes,
-        )
-        if settings.allow_local_repos
-        else None
+    local = LocalRepoSource(
+        settings.local_repos_dir,
+        max_scanned=settings.repo_max_scanned_files,
+        max_file_bytes=settings.repo_max_file_bytes,
     )
-    return CompositeRepoSource(github, local)
+    return CompositeRepoSource(github, local, allow_all_local=settings.allow_local_repos)
 
 
 async def build_store(settings: Settings) -> KnowledgeStore:

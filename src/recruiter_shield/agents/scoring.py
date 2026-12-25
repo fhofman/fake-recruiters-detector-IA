@@ -12,6 +12,8 @@ REPO_CATEGORIES = {
     "repo_remote_payload",
     "repo_sensitive_access",
 }
+# Hallazgo de repo_inspector cuando no pudo leer el repo: lo no revisado no se puede informar como riesgo bajo
+REPO_UNREADABLE_TITLE = "No se pudo analizar el repositorio"
 SEVERITY_ORDER = [Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW, Severity.INFO]
 
 
@@ -60,4 +62,6 @@ def compute_score(findings: list[Finding]) -> tuple[int, RiskLevel]:
         for f in negatives
     ):
         score = max(score, 60)
+    if any(f.source == "repo_inspector" and f.title == REPO_UNREADABLE_TITLE for f in negatives):
+        score = max(score, 25)
     return score, level_for(score)

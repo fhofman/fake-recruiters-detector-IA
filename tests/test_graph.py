@@ -3,7 +3,7 @@ from pathlib import Path
 import httpx
 
 from recruiter_shield.agents.nodes import is_grounded
-from recruiter_shield.agents.scoring import compute_score
+from recruiter_shield.agents.scoring import REPO_UNREADABLE_TITLE, compute_score
 from recruiter_shield.runtime import get_thread, open_runtime, run_turn
 from recruiter_shield.schemas import Finding, RiskLevel, Severity
 from tests.fakes import FakeLLM, rdap_handler
@@ -86,6 +86,13 @@ async def test_follow_up_escalates_and_keeps_memory(runtime):
     assert second.verdict.risk_level == RiskLevel.CRITICAL
     thread = await get_thread(runtime, "case-followup")
     assert thread.turns == 2 and "Interested?" in thread.case.message
+
+
+async def test_unreadable_repo_mark_is_cleared_when_later_read(runtime):
+    first = await run_turn(runtime, "case-unreadable", {"repo_url": "local://no-existe"})
+    assert first.verdict.risk_level == RiskLevel.MEDIUM
+    second = await run_turn(runtime, "case-unreadable", {"repo_url": "local://interview-task-clean"})
+    assert not any(f.title == REPO_UNREADABLE_TITLE for f in second.verdict.red_flags)
 
 
 async def test_degrades_gracefully_when_llm_fails(settings, store):

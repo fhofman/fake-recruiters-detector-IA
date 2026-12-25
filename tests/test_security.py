@@ -96,6 +96,17 @@ async def test_prod_hides_docs_and_error_details(client_for):
         assert all(":" not in v for v in comps.values())
 
 
+async def test_prod_only_reads_demo_fixture(client_for):
+    async with client_for(allow_local_repos=False, environment="prod") as c:
+        demo = (await c.post("/v1/analyses", json={"repo_url": "local://interview-task-malicious"})).json()
+        assert demo["verdict"]["risk_level"] == "critical"
+
+        # el resto sigue bloqueado, y un repo que no se pudo leer nunca se informa como riesgo bajo
+        other = (await c.post("/v1/analyses", json={"repo_url": "local://interview-task-clean"})).json()
+        assert "deshabilitados" in str(other)
+        assert other["verdict"]["risk_level"] == "medium"
+
+
 def _request(headers: dict[str, str], host: str = "10.0.0.5") -> Request:
     scope = {"type": "http", "headers": [(k.encode(), v.encode()) for k, v in headers.items()], "client": (host, 1)}
     return Request(scope)

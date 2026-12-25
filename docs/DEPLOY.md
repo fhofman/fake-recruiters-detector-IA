@@ -14,7 +14,7 @@ Redis, Qdrant, Phoenix y Caddy) entra en **un VPS de 4 GB de RAM o más**.
 | Archivos gigantes o PDFs maliciosos | Caddy corta cuerpos de más de 12 MB; la API rechaza `Content-Length` mayores a `MAX_REQUEST_BYTES`; el PDF se procesa con tope de 50 páginas y 30 s, y un PDF roto da 422, nunca 500. |
 | XSS en la interfaz web (el contenido analizado viene del estafador) | La UI escapa todo lo que inserta en el HTML y la API agrega CSP estricta (`script-src 'self'`, `frame-ancestors 'none'`), `nosniff`, `X-Frame-Options` y `Referrer-Policy`. |
 | Falsificar la IP para esquivar el rate limiting | La IP se toma solo del `X-Forwarded-For` que reescribe Caddy (`TRUST_PROXY_HEADERS=true` únicamente en prod). |
-| Filtrar detalles internos | En prod, `/health` no muestra mensajes de error; los fixtures `local://` quedan deshabilitados. |
+| Filtrar detalles internos | En prod, `/health` no muestra mensajes de error; los fixtures `local://` quedan deshabilitados, salvo el repo inerte del ejemplo de la web. |
 | Prompt injection en el mensaje, el PDF o el repo | El LLM no tiene tools ni acciones con efectos: las tools las llama el código. Las citas del LLM se verifican contra el texto y el puntaje de riesgo es determinista. |
 
 Además: el contenedor corre como usuario sin privilegios, `.env` no está en git, `pip-audit` y `bandit` no

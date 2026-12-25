@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from recruiter_shield.schemas import Severity
 from recruiter_shield.tools.identity import DomainInfo, domain_age_findings, static_identity_checks
-from recruiter_shield.tools.repo_scanner import scan_package_json, scan_repository, scan_vscode_tasks
+from recruiter_shield.tools.repo_scanner import SENSITIVE_RE, scan_package_json, scan_repository, scan_vscode_tasks
 from recruiter_shield.tools.repo_source import LocalRepoSource, select_files
 from recruiter_shield.tools.text_signals import analyze_text
 
@@ -63,6 +65,37 @@ def test_select_files_prioritizes_config():
     assert "node_modules/x/index.js" not in selected
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "describe('.signedCookies', function(){",
+        "// req.cookies and req.signedCookies",
+        ".set('Cookie', getCookies(res))",
+        "import Cookies from 'js-cookie'",
+        "import { Cookies } from '../components/Cookies'",
+        "// Local State",
+    ],
+)
+def test_common_web_code_is_not_sensitive_access(line):
+    assert not SENSITIVE_RE.search(line)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "fs.readFileSync(home + '/Google/Chrome/User Data/Default/Cookies')",
+        r"const p = base + '\\Default\\Network\\Cookies'",
+        "path.join(profile, 'Cookies')",
+        "path.join(dir, 'Default', 'Login Data')",
+        'const files = ["Login Data", "Local State"]',
+        "copy(`${ff}/cookies.sqlite`)",
+        "read('~/.ssh/id_rsa')",
+    ],
+)
+def test_browser_and_key_paths_are_sensitive_access(line):
+    assert SENSITIVE_RE.search(line)
+
+
 async def test_malicious_fixture_is_flagged():
     snap = await LocalRepoSource(REPOS, max_scanned=50, max_file_bytes=100_000).fetch(
         "local://interview-task-malicious"
@@ -85,8 +118,6 @@ async def test_clean_fixture_has_no_high_findings():
 
 
 async def test_local_source_blocks_path_traversal():
-    import pytest
-
     from recruiter_shield.tools.repo_source import RepoFetchError
 
     with pytest.raises(RepoFetchError):
