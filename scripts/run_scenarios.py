@@ -26,7 +26,7 @@ SCENARIOS: list[dict[str, Any]] = [
         "turns": [
             {
                 "message": (
-                    "Hola Federico, ¿cómo estás? Soy Laura, Talent Acquisition en Globant. Vi tu perfil y creo que "
+                    "Hola, ¿cómo estás? Soy Laura, Talent Acquisition en Globant. Vi tu perfil y creo que "
                     "encajás en una búsqueda de Senior Python Engineer. La posición está publicada en nuestra web "
                     "de careers y el proceso tiene una entrevista con RR.HH., una técnica en vivo en CoderPad y una "
                     "con el equipo. ¿Te interesa coordinar una llamada esta semana?"
@@ -45,7 +45,7 @@ SCENARIOS: list[dict[str, Any]] = [
         "turns": [
             {
                 "message": (
-                    "Hi Federico! I'm Alex, CTO at DeFi Labs, a fast-growing Web3 startup. We loved your profile. "
+                    "Hi! I'm Alex, CTO at DeFi Labs, a fast-growing Web3 startup. We loved your profile. "
                     "Salary is $12,000/month, fully remote. Next step is a quick technical assessment: please clone "
                     "our repo, run npm install and open it in VS Code to fix the checkout bug. It should take 30 "
                     "minutes, please complete it before tomorrow's call. Let's continue on Telegram: t.me/alex_defilabs"

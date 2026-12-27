@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1.2">
+  <link rel="stylesheet" href="styles.css?v=1.3">
 </head>
 <body>
   <header class="topbar">
@@ -137,6 +137,10 @@
           </button>
           <span class="submit-hint">Con al menos una cosa alcanza: mensaje, PDF, link o repo.</span>
         </div>
+        <p class="privacy-note">
+          Lo que envíes se guarda en nuestro servidor y se procesa con IA de OpenAI. Antes de pegarlo, borrá tus datos personales.
+          <button type="button" class="link" id="btn-privacy" aria-haspopup="dialog">Qué guardamos</button>
+        </p>
       </form>
     </section>
 
@@ -196,6 +200,38 @@
     <p class="history-empty" id="history-empty">Todavía no analizaste ningún caso desde acá.</p>
   </dialog>
 
+  <dialog id="dlg-privacy" class="sheet" aria-labelledby="privacy-title">
+    <div class="sheet-head">
+      <h3 id="privacy-title">Privacidad</h3>
+      <button class="ghost icon" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <div class="privacy-body">
+      <p><strong>No pegues datos sensibles:</strong> DNI, CBU, contraseñas, claves ni códigos de verificación. No hacen falta para el análisis.</p>
+      <h4>Qué guardamos</h4>
+      <ul>
+        <li>El mensaje, los links y los datos del contacto que cargues, el texto que extraemos de los documentos y el resultado del análisis.</li>
+        <li>También un registro técnico de cada análisis, con ese mismo contenido, para detectar errores.</li>
+        <li>Por ahora no se borran automáticamente.</li>
+      </ul>
+      <h4>Quién puede verlo</h4>
+      <ul>
+        <li>Quien administra el sitio.</li>
+        <li>Cualquier persona que tenga el ID o el link del caso. Compartilo solo con quien quieras que lo lea.</li>
+      </ul>
+      <h4>Con qué servicios se comparte</h4>
+      <ul>
+        <li><b>OpenAI</b> recibe el contenido del caso para analizarlo.</li>
+        <li><b>GitHub</b>, los registros de dominios y el sitio del documento reciben la consulta por el repo, el dominio o el link que cargues.</li>
+        <li><b>Google Fonts</b> recibe tu dirección IP al cargar las tipografías de esta página.</li>
+      </ul>
+      <h4>En tu navegador y tu conexión</h4>
+      <ul>
+        <li>La lista de casos recientes y los ajustes quedan guardados solo en este navegador.</li>
+        <li>Usamos tu dirección IP para limitar la cantidad de análisis por hora.</li>
+      </ul>
+    </div>
+  </dialog>
+
   <dialog id="dlg-settings" class="sheet" aria-labelledby="settings-title">
     <div class="sheet-head">
       <h3 id="settings-title">Ajustes</h3>
@@ -225,6 +261,6 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="app.js?v=1.2"></script>
+  <script src="app.js?v=1.3"></script>
 </body>
 </html>

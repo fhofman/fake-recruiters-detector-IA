@@ -97,5 +97,5 @@ Listo: <https://fakerecruiter.xyz>.
 - **Actualizar:** `git pull && ./run.sh prod`.
 - **Backup de los casos:**
   `docker compose exec postgres pg_dump -U shield shield | gzip > backup-$(date +%F).sql.gz`.
-- **Privacidad:** los casos guardan los mensajes que pega la gente. Agregá una nota en la web sobre qué se
-  guarda y evitá pegar datos personales propios.
+- **Privacidad:** los casos guardan los mensajes que pega la gente. La web lo avisa debajo del
+  formulario y en "Qué guardamos" (`web/index.html`): si cambiás qué se guarda o por cuánto tiempo, actualizá ese texto.

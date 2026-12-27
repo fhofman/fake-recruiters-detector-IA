@@ -48,7 +48,7 @@
   const EXAMPLES = {
     contagious: {
       message:
-        "Hi Federico! I'm Alex, CTO at DeFi Labs, a fast-growing Web3 startup. We loved your profile. Salary is $12,000/month, fully remote. Next step is a quick technical assessment: please clone our repo, run npm install and open it in VS Code to fix the checkout bug. It should take 30 minutes, please complete it before tomorrow's call. Let's continue on Telegram: t.me/alex_defilabs",
+        "Hi! I'm Alex, CTO at DeFi Labs, a fast-growing Web3 startup. We loved your profile. Salary is $12,000/month, fully remote. Next step is a quick technical assessment: please clone our repo, run npm install and open it in VS Code to fix the checkout bug. It should take 30 minutes, please complete it before tomorrow's call. Let's continue on Telegram: t.me/alex_defilabs",
       sender_name: "Alex Turner",
       sender_email: "alex.defilabs@gmail.com",
       claimed_company: "DeFi Labs",
@@ -57,7 +57,7 @@
     },
     legit: {
       message:
-        "Hola Federico, soy Laura, del equipo de Talent Acquisition de Globant. Vi tu perfil y creo que encajás en una búsqueda de Senior Python Engineer. La posición está publicada en nuestra web de careers y el proceso tiene una entrevista con RR.HH., una técnica en vivo en CoderPad y una con el equipo. ¿Te interesa coordinar una llamada esta semana?",
+        "Hola, soy Laura, del equipo de Talent Acquisition de Globant. Vi tu perfil y creo que encajás en una búsqueda de Senior Python Engineer. La posición está publicada en nuestra web de careers y el proceso tiene una entrevista con RR.HH., una técnica en vivo en CoderPad y una con el equipo. ¿Te interesa coordinar una llamada esta semana?",
       sender_name: "Laura Gómez",
       sender_email: "laura.gomez@globant.com",
       claimed_company: "Globant",
@@ -715,6 +715,7 @@
   function closeDialogs() { $$("dialog[open]").forEach((d) => d.close()); }
   $("#btn-history").addEventListener("click", () => openDialog("#dlg-history"));
   $("#btn-settings").addEventListener("click", () => openDialog("#dlg-settings"));
+  $("#btn-privacy").addEventListener("click", () => openDialog("#dlg-privacy"));
   $$("[data-close]").forEach((b) => b.addEventListener("click", closeDialogs));
   $$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
   $("#settings-form").addEventListener("submit", (e) => {

@@ -164,7 +164,7 @@ class AnalysisRequest(CaseInput):
         json_schema_extra={
             "examples": [
                 {
-                    "message": "Hi Federico, I'm connecting with engineers for a CEX project at AlphaNex. Open to chat?",
+                    "message": "Hi, I'm connecting with engineers for a CEX project at AlphaNex. Open to chat?",
                     "claimed_company": "AlphaNex",
                     "company_website": "https://www.alpha-nex.de/",
                     "profile_url": "https://www.linkedin.com/in/ejemplo/",

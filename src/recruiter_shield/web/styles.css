@@ -471,6 +471,11 @@ dialog h4 { margin: 18px 0 8px; font: 700 12px var(--f-display); text-transform:
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .sheet-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 14px; font-size: 14px; }
 
+.privacy-note { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.privacy-body { font-size: 14.5px; line-height: 1.55; }
+.privacy-body p { margin: 0; }
+.privacy-body ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
 /* ------------------------------------------------------------------ toast */
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50;

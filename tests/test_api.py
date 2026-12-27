@@ -116,7 +116,7 @@ async def test_only_link_is_enough(make_client):
 
 async def test_swagger_placeholders_are_ignored(make_client):
     payload = {
-        "message": "Hi, Federico I came across your background in blockchain. I'm connecting with engineers for a CEX "
+        "message": "Hi, I came across your background in blockchain. I'm connecting with engineers for a CEX "
         "development project at AlphaNex. I'd be glad to connect and briefly discuss the opportunity.",
         "sender_name": "daniel garcia bolivar",
         "sender_email": "string",
@@ -143,5 +143,6 @@ async def test_web_ui_is_served(make_client):
         assert root.status_code in (302, 307) and root.headers["location"] == "/ui/"
         page = await c.get("/ui/")
         assert page.status_code == 200 and "Recruiter Shield" in page.text
+        assert 'id="btn-privacy"' in page.text and 'id="dlg-privacy"' in page.text
         assert (await c.get("/ui/app.js")).status_code == 200
         assert (await c.get("/ui/styles.css")).status_code == 200
